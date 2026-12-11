@@ -84,6 +84,17 @@ export default async function AdminPage({
           />
         </label>
         <button className="rounded bg-blue-700 px-3 py-1 text-white hover:bg-blue-800">Prikaži</button>
+        {/* Izvoz istog razdoblja koje je prikazano (F-031). Obične poveznice: preglednik sam preuzima datoteku. */}
+        {(["csv", "pdf"] as const).map((format) => (
+          <a
+            key={format}
+            href={`/admin/izvoz?${new URLSearchParams({ vrsta: "statistika", format, od: period.from, do: period.to })}`}
+            download
+            className="rounded border border-blue-700 px-3 py-1 text-blue-700 hover:bg-blue-50"
+          >
+            Preuzmi {format.toUpperCase()}
+          </a>
+        ))}
       </form>
       {invalid && (
         <p className="mt-4 rounded bg-red-50 p-3 text-sm text-red-700">
