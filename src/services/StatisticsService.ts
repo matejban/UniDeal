@@ -1,8 +1,26 @@
 import type { PlatformStatistics, StatisticsRepository } from "@/repositories/StatisticsRepository";
+import { formatReportAsCsv } from "./export/CsvReportFormatter";
+import { formatReportAsPdf, loadPdfFonts, type PdfFonts } from "./export/PdfReportFormatter";
+import { buildStatisticsContent } from "./export/StatisticsReportContent";
 
 export type StatisticsPeriod = { from: string; to: string };
 // Prihod je null dok ne postoji izvor podataka (#34), da se ne prikaže lažna nula.
 export type StatisticsReport = PlatformStatistics & { period: StatisticsPeriod; revenueEur: number | null };
+
+export const EXPORT_FORMATS = ["csv", "pdf"] as const;
+export type ExportFormat = (typeof EXPORT_FORMATS)[number];
+
+// Datoteka za preuzimanje (F-031): ruta je samo prosljeđuje, a sadržaj i ime određuje servis.
+export type ExportedFile = { filename: string; contentType: string; body: string | Uint8Array };
+
+export function isExportFormat(value: unknown): value is ExportFormat {
+  return typeof value === "string" && (EXPORT_FORMATS as readonly string[]).includes(value);
+}
+
+const CONTENT_TYPES: Record<ExportFormat, string> = {
+  csv: "text/csv; charset=utf-8",
+  pdf: "application/pdf",
+};
 
 const DEFAULT_DAYS = 30;
 
@@ -28,6 +46,7 @@ export class StatisticsService {
   constructor(
     private readonly statistics: StatisticsRepository,
     private readonly today: () => string = todayInZagreb,
+    private readonly loadFonts: () => Promise<PdfFonts> = loadPdfFonts,
   ) {}
 
   // Razdoblje iz URL-a. Bez datuma vrijedi zadnjih 30 dana, a uz neispravan datum isto to uz oznaku greške.
@@ -46,5 +65,18 @@ export class StatisticsService {
   async getReport(period: StatisticsPeriod): Promise<StatisticsReport> {
     const statistics = await this.statistics.getStatistics(period.from, period.to);
     return { ...statistics, period, revenueEur: null };
+  }
+
+  // Izvoz u CSV ili PDF (F-031). Podaci dolaze iz getReport(), kao i na stranici /admin, pa su brojke iste.
+  async exportReport(period: StatisticsPeriod, format: ExportFormat): Promise<ExportedFile> {
+    if (!isExportFormat(format)) throw new Error(`Nepoznat format izvoza: ${String(format)}`);
+
+    const content = buildStatisticsContent(await this.getReport(period));
+    const body = format === "csv" ? formatReportAsCsv(content) : await formatReportAsPdf(content, await this.loadFonts());
+    return {
+      filename: `statistika_${period.from}_${period.to}.${format}`,
+      contentType: CONTENT_TYPES[format],
+      body,
+    };
   }
 }

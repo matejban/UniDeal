@@ -9,12 +9,19 @@ export type PdfFonts = { regular: Uint8Array; bold: Uint8Array };
 // Ugrađeni PDF fontovi (Helvetica i sl.) nemaju č, ć, đ, š i ž, pa se ugrađuje Noto Sans (licenca OFL, fonts/OFL.txt).
 const FONTS_DIR = path.join(process.cwd(), "src", "services", "export", "fonts");
 
-export async function loadPdfFonts(): Promise<PdfFonts> {
-  const [regular, bold] = await Promise.all([
+let cachedFonts: Promise<PdfFonts> | undefined;
+
+// Fontovi se s diska čitaju samo pri prvom izvozu, a zatim se drže u memoriji.
+export function loadPdfFonts(): Promise<PdfFonts> {
+  cachedFonts ??= Promise.all([
     readFile(path.join(FONTS_DIR, "NotoSans-Regular.ttf")),
     readFile(path.join(FONTS_DIR, "NotoSans-Bold.ttf")),
-  ]);
-  return { regular, bold };
+  ]).then(([regular, bold]) => ({ regular, bold }));
+  // Ako čitanje ne uspije, sljedeći izvoz pokušava ponovno.
+  cachedFonts.catch(() => {
+    cachedFonts = undefined;
+  });
+  return cachedFonts;
 }
 
 // A4 u PDF točkama (1/72 inča).

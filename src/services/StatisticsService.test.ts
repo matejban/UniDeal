@@ -1,6 +1,8 @@
+import { PDFDocument } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import type { PlatformStatistics, StatisticsRepository } from "@/repositories/StatisticsRepository";
-import { StatisticsService } from "./StatisticsService";
+import { loadPdfFonts } from "./export/PdfReportFormatter";
+import { type ExportFormat, isExportFormat, StatisticsService } from "./StatisticsService";
 
 const STATISTICS: PlatformStatistics = {
   students: 5,
@@ -22,7 +24,7 @@ class FakeStatisticsRepository implements StatisticsRepository {
 
 function setup() {
   const repo = new FakeStatisticsRepository();
-  return { repo, service: new StatisticsService(repo, () => "2026-11-09") };
+  return { repo, service: new StatisticsService(repo, () => "2026-11-09", loadPdfFonts) };
 }
 
 describe("StatisticsService.resolvePeriod", () => {
@@ -85,5 +87,58 @@ describe("StatisticsService.getReport", () => {
   it("prihod nije nula dok ne postoji izvor podataka", async () => {
     const report = await setup().service.getReport({ from: "2026-01-01", to: "2026-01-31" });
     expect(report.revenueEur).toBeNull();
+  });
+});
+
+describe("StatisticsService.exportReport", () => {
+  const period = { from: "2026-01-01", to: "2026-01-31" };
+
+  it("CSV ima ime s razdobljem, tip text/csv i podatke za odabrano razdoblje", async () => {
+    const { repo, service } = setup();
+    const file = await service.exportReport(period, "csv");
+
+    expect(file.filename).toBe("statistika_2026-01-01_2026-01-31.csv");
+    expect(file.contentType).toBe("text/csv; charset=utf-8");
+    expect(repo.calls).toEqual([["2026-01-01", "2026-01-31"]]);
+  });
+
+  it("CSV sadrži iste brojke kao izvještaj", async () => {
+    const body = (await setup().service.exportReport(period, "csv")).body as string;
+
+    expect(body).toContain("Razdoblje;1. 1. 2026. – 31. 1. 2026.");
+    expect(body).toContain("Studenti;5;");
+    expect(body).toContain("Partneri;3;");
+    expect(body).toContain("Aktivne ponude;4;");
+    expect(body).toContain("Iskorišteni kuponi;2;");
+    expect(body).toContain("Hrana;2");
+    expect(body).toContain("Zagreb;2");
+  });
+
+  it("PDF ima ime s razdobljem, tip application/pdf i ispravan sadržaj", async () => {
+    const { repo, service } = setup();
+    const file = await service.exportReport(period, "pdf");
+
+    expect(file.filename).toBe("statistika_2026-01-01_2026-01-31.pdf");
+    expect(file.contentType).toBe("application/pdf");
+    expect(repo.calls).toEqual([["2026-01-01", "2026-01-31"]]);
+    const doc = await PDFDocument.load(file.body as Uint8Array);
+    expect(doc.getTitle()).toBe("Statistika platforme UniDeal, 1. 1. 2026. – 31. 1. 2026.");
+  });
+
+  it("nepoznat format javlja grešku i ne čita bazu", async () => {
+    const { repo, service } = setup();
+
+    await expect(service.exportReport(period, "xlsx" as ExportFormat)).rejects.toThrow("Nepoznat format izvoza");
+    expect(repo.calls).toEqual([]);
+  });
+});
+
+describe("isExportFormat", () => {
+  it.each(["csv", "pdf"])("prihvaća %s", (value) => {
+    expect(isExportFormat(value)).toBe(true);
+  });
+
+  it.each([undefined, "", "CSV", "xlsx", ["csv", "pdf"]])("odbija %j", (value) => {
+    expect(isExportFormat(value)).toBe(false);
   });
 });
