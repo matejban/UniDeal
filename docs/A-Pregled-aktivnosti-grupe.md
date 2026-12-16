@@ -115,6 +115,8 @@
 | Upravljanje repozitorijem i issueima, pregled i spajanje PR-ova te održavanje produkcije (Vercel) | MB | 10 | [GitHub Issues](https://github.com/matejban/UniDeal/issues), [GitHub PR-ovi](https://github.com/matejban/UniDeal/pulls) |
 | Izjava o uporabi AI-ja, licenca i stanje funkcionalnosti u README-u; dorada Home.md | EB | 4 | Zadaci [#51] i [#86], PR #98 |
 | Dijagrami obrazaca uporabe (3.1) i preuređen dijagram razreda (4.3.2) | EB | 4 | `docs/puml/3-1-unideal-*-UC.puml`, `docs/puml/4-3-unideal-domain-CD.puml` |
+| Izvoz izvještaja u CSV i PDF | FČ | 7 | Zadatak [#44] |
+| Dokumentacija izvoza izvještaja | FČ | 3 | Zadatak [#44]; UC-7.5, redak F-031 u 2.5 i 2.6, CT-7.5, CT-7.6, scenariji ST-7.6 i ST-7.7 |
 
 [#2]: https://github.com/matejban/UniDeal/issues/2
 [#5]: https://github.com/matejban/UniDeal/issues/5

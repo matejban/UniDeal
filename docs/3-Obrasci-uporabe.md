@@ -316,6 +316,16 @@ _Trenutačno oblikovanje: Stripe webhook (#34) i prikaz stanja pretplate partner
 | **Glavni uspješni tok**           | 1. Administrator otvara `/admin`.<br>2. Sustav prikazuje statistiku za zadnjih 30 dana: broj studenata i partnera, aktivnih ponuda i iskorištenih kupona te iskorištene kupone po kategorijama i gradovima.<br>3. Administrator odabire početni i završni datum i „Prikaži”.<br>4. Sustav prikazuje statistiku za odabrano razdoblje. |
 | **Alternativni tokovi / Iznimke** | **3a — Neispravan datum ili početak nakon kraja:** sustav prikazuje zadnjih 30 dana uz poruku „Razdoblje nije ispravno, pa je prikazano zadnjih 30 dana.”<br>**4a — Nema iskorištenih kupona u razdoblju:** „Nema iskorištenih kupona u odabranom razdoblju.”<br>**4b — Prihod od pretplata:** prikazuje se „—” (još nije dostupno) dok se ne bilježe plaćanja (#34). |
 | **Posljedice (ishod)**            | Podaci se samo čitaju; ništa se ne mijenja. |
+### UC-7.5: Izvoz izvještaja
+
+| Element specifikacije             | Opis |
+| :-------------------------------- | :--- |
+| **Primarni akter**                | A-04 Administrator |
+| **Povezani zahtjevi**             | F-031, NF-03 |
+| **Preduvjeti**                    | Administrator je prijavljen i na `/admin` vidi statistiku za odabrano razdoblje (UC-7.4). |
+| **Glavni uspješni tok**           | 1. Administrator na `/admin` odabire razdoblje i „Prikaži” (UC-7.4).<br>2. Administrator odabire „Preuzmi CSV” ili „Preuzmi PDF”.<br>3. Sustav izrađuje izvještaj za prikazano razdoblje s istim podacima kao stranica: broj studenata i partnera, aktivnih ponuda i iskorištenih kupona, prihod od pretplata te iskorišteni kuponi po kategorijama i gradovima.<br>4. Preglednik preuzima datoteku `statistika_<od>_<do>.csv` ili `statistika_<od>_<do>.pdf`.<br>5. Administrator otvara datoteku u programu za tablice (CSV) ili pregledniku PDF-a. |
+| **Alternativni tokovi / Iznimke** | **2a — Korisnik nije administrator (npr. adresu za izvoz otvori izravno):** sustav odbija zahtjev (HTTP 403) i ne izrađuje datoteku; neprijavljenog korisnika šalje na prijavu.<br>**2b — Neispravan format, vrsta izvještaja ili razdoblje u adresi:** sustav odbija zahtjev (HTTP 400) uz kratku poruku.<br>**3a — Nema iskorištenih kupona u razdoblju:** u tablici piše „Nema iskorištenih kupona u odabranom razdoblju.”<br>**3b — Prihod od pretplata:** u izvještaju je „—” (još nije dostupno), kao na ekranu (#34). |
+| **Posljedice (ishod)**            | Administrator ima datoteku s istim brojkama kao prikaz na `/admin`; podaci u bazi se ne mijenjaju. |
 
 ## 3.3 Provjera dosljednosti obrazaca uporabe
 
