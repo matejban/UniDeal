@@ -28,13 +28,13 @@ select v.id::uuid, v.partner_id::uuid, c.id, v.title, v.description, v.discount_
        v.conditions, v.status, v.usage_limit
 from (values
   ('b1000000-0000-4000-8000-000000000001', 'a1000000-0000-4000-8000-000000000001', 'Hrana', 'Kava + kroasan',
-   'Kava po izboru i kroasan po studentskoj cijeni.', 'postotak', 30, '2026-12-31', 'Samo radnim danom do 11 h.', 'aktivna', 'neograniceno'),
+   'Kava po izboru i kroasan po studentskoj cijeni.', 'postotak', 30, '2027-12-31', 'Samo radnim danom do 11 h.', 'aktivna', 'neograniceno'),
   ('b1000000-0000-4000-8000-000000000002', 'a1000000-0000-4000-8000-000000000002', 'Zdravlje i sport', 'Mjesečna članarina',
-   'Neograničen pristup teretani i grupnim treninzima.', 'iznos', 10, '2026-11-30', 'Jednom po studentu.', 'aktivna', 'jednom_po_studentu'),
+   'Neograničen pristup teretani i grupnim treninzima.', 'iznos', 10, '2027-11-30', 'Jednom po studentu.', 'aktivna', 'jednom_po_studentu'),
   ('b1000000-0000-4000-8000-000000000003', 'a1000000-0000-4000-8000-000000000003', 'Obrazovanje', 'Popust na udžbenike',
-   'Popust na sve udžbenike i skripte.', 'postotak', 15, '2027-01-31', 'Ne vrijedi uz druge akcije.', 'aktivna', 'neograniceno'),
+   'Popust na sve udžbenike i skripte.', 'postotak', 15, '2027-06-30', 'Ne vrijedi uz druge akcije.', 'aktivna', 'neograniceno'),
   ('b1000000-0000-4000-8000-000000000004', 'a1000000-0000-4000-8000-000000000001', 'Hrana', 'Ručak dana',
-   'Dnevni meni s juhom i desertom.', 'postotak', 20, '2026-12-15', 'Pon–Pet 12–15 h.', 'nacrt', 'neograniceno')
+   'Dnevni meni s juhom i desertom.', 'postotak', 20, '2027-12-15', 'Pon–Pet 12–15 h.', 'nacrt', 'neograniceno')
 ) as v (id, partner_id, category, title, description, discount_type, discount_value, valid_until, conditions, status, usage_limit)
 join public.categories c on c.name = v.category
 on conflict (id) do nothing;

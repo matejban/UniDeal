@@ -1,12 +1,28 @@
 "use client";
 
-import { AdvancedMarker, APIProvider, Map, Pin } from "@vis.gl/react-google-maps";
+import { AdvancedMarker, APIProvider, Map, Pin, useMap } from "@vis.gl/react-google-maps";
 import { useActionState, useEffect, useState } from "react";
 import type { LatLng } from "@/lib/geo";
 import { saveLocation, type LocationState } from "./actions";
 
 // Isti ogledni Map ID kao na karti partnera (src/components/PartnerMap.tsx).
 const MAP_ID = "DEMO_MAP_ID";
+
+function sameLocation(a: LatLng | null, b: LatLng | null): boolean {
+  return a?.lat === b?.lat && a?.lng === b?.lng;
+}
+
+// Pomiče kartu na lokaciju koju je baza dobila mimo ove karte (npr. geokodiranjem nove adrese).
+function Recenter({ target }: { target: LatLng | null }) {
+  const map = useMap();
+  useEffect(() => {
+    if (map && target) {
+      map.panTo(target);
+      map.setZoom(17);
+    }
+  }, [map, target]);
+  return null;
+}
 
 // Partner klikom na kartu označava lokaciju kad geokodiranje ne pronađe adresu (F-013, #24),
 // a može i ispraviti lokaciju koju je izračunao Google.
@@ -24,6 +40,19 @@ export default function LocationPicker({
   const [state, action, pending] = useActionState(saveLocation, { error: "", saved: false } as LocationState);
   const [picked, setPicked] = useState<LatLng | null>(location);
   const [failed, setFailed] = useState(false);
+
+  // Komponenta se nakon spremanja ne stvara ponovno (inače bi nestala poruka „Lokacija je spremljena.”),
+  // pa novu lokaciju iz baze preuzima ovdje. Lokaciju koju je partner upravo sam označio i spremio karta već
+  // prikazuje; drugačija lokacija (npr. nakon promjene adrese na profilu) pomiče oznaku i kartu.
+  const [saved, setSaved] = useState<LatLng | null>(location);
+  const [target, setTarget] = useState<LatLng | null>(null);
+  if (!sameLocation(location, saved)) {
+    setSaved(location);
+    if (!sameLocation(location, picked)) {
+      setPicked(location);
+      setTarget(location);
+    }
+  }
 
   useEffect(() => {
     // Google ovu funkciju poziva kad ključ nije ispravan ili nije dopušten za ovu domenu.
@@ -53,6 +82,7 @@ export default function LocationPicker({
           }}
           className="h-72 w-full overflow-hidden rounded border border-gray-300"
         >
+          <Recenter target={target} />
           {picked && (
             <AdvancedMarker position={picked} title="Lokacija partnera">
               <Pin background="#1d4ed8" borderColor="#1e3a8a" glyphColor="#ffffff" />

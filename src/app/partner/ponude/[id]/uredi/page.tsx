@@ -34,6 +34,12 @@ export default async function EditOfferPage({
       {greska === "brisanje" && (
         <p className="rounded bg-red-50 p-3 text-sm text-red-700">Brisanje nije uspjelo. Pokušaj ponovno.</p>
       )}
+      {greska === "kuponi" && (
+        <p className="rounded bg-red-50 p-3 text-sm text-red-700">
+          Ponuda ima iskorištene kupone, pa se ne može obrisati: ostaje u statistici i recenzijama. Ako je više ne
+          nudiš, skrati joj rok trajanja.
+        </p>
+      )}
 
       {offer.canBeEdited() ? (
         <OfferForm

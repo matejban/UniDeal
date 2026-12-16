@@ -1,3 +1,5 @@
+import { todayInZagreb } from "../lib/dates";
+
 export type CouponStatus = "izdan" | "iskoristen" | "istekao";
 
 // znakovi za kod, bez 0, O, 1 i I da se ne pobrkaju
@@ -26,7 +28,6 @@ export class Coupon {
 
   // kupon vrijedi ako je izdan i ponuda još nije istekla
   isValid(): boolean {
-    const today = new Date().toISOString().slice(0, 10);
-    return this.status === "izdan" && this.validUntil >= today;
+    return this.status === "izdan" && this.validUntil >= todayInZagreb();
   }
 }

@@ -1,6 +1,6 @@
 import { Coupon, type CouponStatus } from "@/domain/Coupon";
 import { createClient } from "@/lib/supabase/server";
-import type { CouponRepository } from "@/repositories/CouponRepository";
+import { CouponLimitError, type CouponRepository } from "@/repositories/CouponRepository";
 
 // stupci kupona + rok ponude iz tablice offers
 const COLUMNS = "id, offer_id, student_id, code, status, issued_at, offers(valid_until)";
@@ -40,6 +40,8 @@ export class SupabaseCouponRepository implements CouponRepository {
 
     // 23505 = taj kod već postoji u bazi
     if (error?.code === "23505") return null;
+    // 23P01 = okidač enforce_coupon_limit: student već ima kupon za ponudu „jednom po studentu” (F-021)
+    if (error?.code === "23P01") throw new CouponLimitError();
     if (error) throw new Error(`Spremanje kupona nije uspjelo: ${error.message}`);
     return toCoupon(data as unknown as CouponRow);
   }

@@ -86,30 +86,37 @@ export class SupabaseOfferRepository implements OfferRepository {
     return (data as unknown as OfferRow[]).map(toOffer);
   }
 
-  async create(partnerId: string, data: OfferInput) {
+  async create(partnerId: string, data: OfferInput, photoUrl: string | null) {
     const supabase = await createClient();
     const { data: row, error } = await supabase
       .from("offers")
-      .insert({ ...toRow(data), partner_id: partnerId })
+      .insert({ ...toRow(data), partner_id: partnerId, photo_url: photoUrl })
       .select("id")
       .single();
     if (error) throw new Error(`Spremanje ponude nije uspjelo: ${error.message}`);
     return row.id;
   }
 
-  async update(id: string, data: OfferInput) {
+  async update(id: string, data: OfferInput, photoUrl?: string) {
     const supabase = await createClient();
-    const { data: rows, error } = await supabase.from("offers").update(toRow(data)).eq("id", id).select("id");
+    const row = photoUrl ? { ...toRow(data), photo_url: photoUrl } : toRow(data);
+    const { data: rows, error } = await supabase.from("offers").update(row).eq("id", id).select("id");
     if (error) throw new Error(`Spremanje ponude nije uspjelo: ${error.message}`);
     // RLS ne javlja grešku kad red nije promijenjen, nego samo ne vrati ništa.
     if (rows.length === 0) throw new Error("Spremanje ponude nije uspjelo: ponuda nije promijenjena");
   }
 
-  async setPhoto(id: string, photoUrl: string) {
+  // Partner čita kupone svojih ponuda (RLS), pa je dovoljno potražiti jedan iskorišteni.
+  async hasRedeemedCoupons(id: string) {
     const supabase = await createClient();
-    const { data: rows, error } = await supabase.from("offers").update({ photo_url: photoUrl }).eq("id", id).select("id");
-    if (error) throw new Error(`Spremanje fotografije nije uspjelo: ${error.message}`);
-    if (rows.length === 0) throw new Error("Spremanje fotografije nije uspjelo: ponuda nije promijenjena");
+    const { data, error } = await supabase
+      .from("coupons")
+      .select("id")
+      .eq("offer_id", id)
+      .eq("status", "iskoristen")
+      .limit(1);
+    if (error) throw new Error(`Provjera kupona ponude nije uspjela: ${error.message}`);
+    return data.length > 0;
   }
 
   async delete(id: string) {

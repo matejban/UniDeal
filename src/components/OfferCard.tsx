@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { formatDate } from "@/lib/dates";
 import type { OfferListing } from "@/services/OfferService";
 
 export default function OfferCard({ listing: { offer, partner } }: { listing: OfferListing }) {
@@ -17,7 +18,7 @@ export default function OfferCard({ listing: { offer, partner } }: { listing: Of
         {partner.name} · {partner.city}
       </p>
       <p className="mt-2 text-xs text-gray-500">
-        {offer.category} · vrijedi do {offer.validUntil}
+        {offer.category} · vrijedi do {formatDate(offer.validUntil)}
       </p>
     </Link>
   );

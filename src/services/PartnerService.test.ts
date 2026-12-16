@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { Partner } from "../domain/Partner";
+import { Partner, PendingPartner } from "../domain/Partner";
 import type { LatLng } from "../lib/geo";
 import type { CategoryRepository } from "@/repositories/CategoryRepository";
 import type { OfferRepository } from "@/repositories/OfferRepository";
@@ -10,6 +10,13 @@ import { PartnerService } from "./PartnerService";
 
 // PartnerService ne treba storage; mock samo sprječava učitavanje Supabase klijenta
 vi.mock("../lib/storage", () => ({ uploadImage: async () => "", deleteImage: async () => {} }));
+// after() izvan zahtjeva ne radi; u testu se posao izvršava odmah, a obećanje se pamti da ga test može dočekati
+const background = vi.hoisted(() => ({ jobs: [] as Promise<void>[] }));
+vi.mock("next/server", () => ({
+  after: (job: () => Promise<void>) => {
+    background.jobs.push(job());
+  },
+}));
 
 function partner(id: string, city: string, lat: number | null, lng: number | null) {
   return new Partner(id, `Partner ${id}`, "Hrana", city, "Adresa 1", "01 111", "", "", "odobren", "12345678903", null, null, lat, lng);
@@ -187,5 +194,86 @@ describe("PartnerService.setLocation: ručno označena lokacija (F-013)", () => 
     const partners = new FakePartners();
     expect(await service(partners).setLocation("p1", "u1", { lat: 48.2, lng: 16.37 })).toBe("Označi lokaciju u Hrvatskoj.");
     expect(partners.locations).toEqual([]);
+  });
+});
+
+describe("PartnerService: duljine polja provjerava i poslužitelj", () => {
+  it("predugačka polja pri registraciji se odbijaju", async () => {
+    const partners = new FakePartners();
+    const errors = await service(partners).register("u1", {
+      ...registration,
+      name: "a".repeat(201),
+      address: "b".repeat(201),
+      city: "c".repeat(101),
+      phone: "1".repeat(31),
+    });
+    expect(Object.keys(errors).sort()).toEqual(["address", "city", "name", "phone"]);
+    expect(partners.created).toBeUndefined();
+  });
+
+  it("predugačko radno vrijeme i opis na profilu se odbijaju", async () => {
+    const partners = new FakePartners();
+    const errors = await service(partners).updateProfile("p1", "u1", {
+      ...profile,
+      hours: "h".repeat(201),
+      description: "o".repeat(1001),
+    });
+    expect(Object.keys(errors).sort()).toEqual(["description", "hours"]);
+  });
+});
+
+describe("PartnerService: odluka o profilu partnera (F-025)", () => {
+  function waiting(id: string, email: string | null) {
+    return new PendingPartner(id, `Partner ${id}`, "00000000010", "Hrana", "Zagreb", "Unska 3", "01 111", email, new Date());
+  }
+
+  // Lažni repozitorij s jednim partnerom na čekanju i jednim odbijenim.
+  class FakeApprovals {
+    decisions: string[] = [];
+    async findPending() {
+      return [waiting("ceka", "ceka@example.com")];
+    }
+    async findRejected() {
+      return [waiting("odbijen", "odbijen@example.com")];
+    }
+    async setApproval(id: string, decision: string) {
+      this.decisions.push(`${id}:${decision}`);
+    }
+  }
+
+  function approvalService(partners: object, sent: string[]) {
+    const notifications = {
+      sendPartnerDecision: async (email: string, name: string, decision: string) => {
+        sent.push(`${email}:${decision}`);
+      },
+    } as unknown as NotificationService;
+    return new PartnerService(partners as PartnerRepository, {} as OfferRepository, categories, notifications, new FakeGeocoder());
+  }
+
+  beforeEach(() => {
+    background.jobs = [];
+  });
+
+  it("odobrenje partnera na čekanju sprema odluku i šalje e-mail", async () => {
+    const partners = new FakeApprovals();
+    const sent: string[] = [];
+    await approvalService(partners, sent).approve("ceka");
+    await Promise.all(background.jobs);
+    expect(partners.decisions).toEqual(["ceka:odobren"]);
+    expect(sent).toEqual(["ceka@example.com:odobren"]);
+  });
+
+  it("odbijeni partner može se naknadno odobriti i o tome dobiva e-mail", async () => {
+    const partners = new FakeApprovals();
+    const sent: string[] = [];
+    await approvalService(partners, sent).approve("odbijen");
+    await Promise.all(background.jobs);
+    expect(partners.decisions).toEqual(["odbijen:odobren"]);
+    expect(sent).toEqual(["odbijen@example.com:odobren"]);
+  });
+
+  it("popis odbijenih dolazi iz repozitorija", async () => {
+    const rejected = await approvalService(new FakeApprovals(), []).getRejected();
+    expect(rejected.map((p) => p.id)).toEqual(["odbijen"]);
   });
 });

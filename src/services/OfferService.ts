@@ -12,6 +12,12 @@ export type OfferFilter = { category?: string; city?: string };
 
 export type OfferErrors = Partial<Record<keyof OfferInput | "photo" | "form", string>>;
 
+// Ishod brisanja ponude: "nepostojeca" je i tuđa ponuda, a "ima-iskoristene-kupone" se ne briše.
+export type DeleteOfferResult = "obrisana" | "nepostojeca" | "ima-iskoristene-kupone";
+
+// Najveći iznos koji stane u stupac offers.discount_value (numeric(8, 2)).
+const MAX_DISCOUNT_AMOUNT = 999999.99;
+
 export class OfferService {
   constructor(
     private readonly offers: OfferRepository,
@@ -72,9 +78,17 @@ export class OfferService {
       return errors;
     }
 
-    const id = await this.offers.create(partner.id, data);
-    if (photo) {
-      await this.offers.setPhoto(id, await uploadImage("offer-photos", partner.id, photo));
+    // Fotografija se učitava prije upisa ponude: ako učitavanje ne uspije, ponuda nije spremljena,
+    // pa ponovni pokušaj ne stvara drugu ponudu.
+    const photoUrl = photo ? await uploadImage("offer-photos", partner.id, photo) : null;
+    try {
+      await this.offers.create(partner.id, data, photoUrl);
+    } catch (e) {
+      // ponuda nije spremljena, pa učitana fotografija ne smije ostati u Storageu
+      if (photoUrl) {
+        await deleteImage("offer-photos", photoUrl);
+      }
+      throw e;
     }
     return {};
   }
@@ -93,27 +107,38 @@ export class OfferService {
       return errors;
     }
 
-    await this.offers.update(offerId, data);
-    if (photo) {
-      await this.offers.setPhoto(offerId, await uploadImage("offer-photos", offer.partnerId, photo));
-      // nova fotografija je spremljena, pa stara više ne treba
-      if (offer.photoUrl) {
-        await deleteImage("offer-photos", offer.photoUrl);
+    // Kao i kod nove ponude, fotografija ide prva, a podaci i njezin URL spremaju se jednim upisom.
+    const photoUrl = photo ? await uploadImage("offer-photos", offer.partnerId, photo) : undefined;
+    try {
+      await this.offers.update(offerId, data, photoUrl);
+    } catch (e) {
+      if (photoUrl) {
+        await deleteImage("offer-photos", photoUrl);
       }
+      throw e;
+    }
+    // nova fotografija je spremljena, pa stara više ne treba
+    if (photoUrl && offer.photoUrl) {
+      await deleteImage("offer-photos", offer.photoUrl);
     }
     return {};
   }
 
-  async deleteOffer(ownerId: string, offerId: string): Promise<boolean> {
+  async deleteOffer(ownerId: string, offerId: string): Promise<DeleteOfferResult> {
     const offer = await this.getOwnOffer(ownerId, offerId);
     if (!offer) {
-      return false;
+      return "nepostojeca";
+    }
+    // Brisanje ponude briše i njezine kupone, a s njima recenzije i statistiku iskorištenih kupona.
+    // Isto pravilo provodi i baza (pravilo za brisanje ponuda), pa ga partner ne može zaobići.
+    if (await this.offers.hasRedeemedCoupons(offerId)) {
+      return "ima-iskoristene-kupone";
     }
     await this.offers.delete(offerId);
     if (offer.photoUrl) {
       await deleteImage("offer-photos", offer.photoUrl);
     }
-    return true;
+    return "obrisana";
   }
 
   private async check(data: OfferInput, photo: File | null): Promise<OfferErrors> {
@@ -144,6 +169,8 @@ export class OfferService {
       errors.discountValue = "Popust mora biti broj veći od nule.";
     } else if (data.discountType === "postotak" && data.discountValue > 100) {
       errors.discountValue = "Postotak popusta može biti najviše 100.";
+    } else if (data.discountValue > MAX_DISCOUNT_AMOUNT) {
+      errors.discountValue = "Popust može biti najviše 999 999,99 €.";
     } else if (Number(data.discountValue.toFixed(2)) !== data.discountValue) {
       errors.discountValue = "Popust može imati najviše dvije decimale.";
     }

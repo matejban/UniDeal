@@ -1,11 +1,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { notFound, redirect } from "next/navigation";
+import { cache } from "react";
 import { User, type UserRole } from "@/domain/User";
 import { createClient } from "@/lib/supabase/server";
 
 // Jedino mjesto gdje stranice doznaju tko je prijavljen.
 // Deaktivirani korisnik (F-026) smatra se neprijavljenim.
-export async function getCurrentUser(): Promise<User | null> {
+// cache(): layout i stranica unutar istog zahtjeva dijele jedan upit umjesto dva.
+export const getCurrentUser = cache(async (): Promise<User | null> => {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   if (!data?.claims) return null;
@@ -28,7 +30,7 @@ export async function getCurrentUser(): Promise<User | null> {
     true,
     profile?.terms_accepted_at ? new Date(profile.terms_accepted_at) : null,
   );
-}
+});
 
 // Je li račun deaktiviran. Poziva se odmah nakon prijave, klijentom koji je upravo dobio sesiju.
 export async function isDeactivated(supabase: SupabaseClient, userId: string): Promise<boolean> {

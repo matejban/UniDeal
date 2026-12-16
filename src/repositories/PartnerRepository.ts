@@ -48,5 +48,7 @@ export interface PartnerRepository {
   setLocation(id: string, ownerId: string, location: LatLng | null): Promise<void>;
   // Profili na čekanju odobrenja, najstariji prvi; vidi ih samo administrator (F-025).
   findPending(): Promise<PendingPartner[]>;
+  // Odbijeni profili, najnoviji prvi; administrator ih može naknadno odobriti (F-025).
+  findRejected(): Promise<PendingPartner[]>;
   setApproval(id: string, decision: ApprovalDecision): Promise<void>;
 }

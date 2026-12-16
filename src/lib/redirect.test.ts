@@ -19,6 +19,18 @@ describe("safeRedirectPath", () => {
     expect(safeRedirectPath("/\\zlo.example.com")).toBe("/");
     expect(safeRedirectPath("javascript:alert(1)")).toBe("/");
   });
+
+  it("putanja koja počinje s dvije kose crte nakon normalizacije postaje naslovnica", () => {
+    expect(safeRedirectPath("/.//zlo.example.com")).toBe("/");
+    expect(safeRedirectPath("/x/..//zlo.example.com")).toBe("/");
+    expect(safeRedirectPath("/./\\zlo.example.com")).toBe("/");
+    expect(safeRedirectPath("http://localhost//zlo.example.com")).toBe("/");
+  });
+
+  it("neispravna adresa postaje naslovnica umjesto greške", () => {
+    expect(safeRedirectPath("//")).toBe("/");
+    expect(safeRedirectPath("http://[")).toBe("/");
+  });
 });
 
 describe("welcomePath", () => {

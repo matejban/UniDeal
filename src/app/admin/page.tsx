@@ -1,16 +1,11 @@
 import Link from "next/link";
 import { requireRole } from "@/lib/auth";
+import { formatDate } from "@/lib/dates";
 import type { StatisticsRow } from "@/repositories/StatisticsRepository";
 import { partnerService, statisticsService } from "@/services";
 
 function formatNumber(value: number): string {
   return value.toLocaleString("hr-HR");
-}
-
-// GGGG-MM-DD u hrvatski oblik (NF-11). Datum se ne pretvara u vrijeme, da se ne pomakne zbog vremenske zone.
-function formatDate(date: string): string {
-  const [year, month, day] = date.split("-").map(Number);
-  return `${day}. ${month}. ${year}.`;
 }
 
 function BreakdownTable({ title, column, rows }: { title: string; column: string; rows: StatisticsRow[] }) {

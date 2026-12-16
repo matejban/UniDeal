@@ -44,11 +44,13 @@ export default async function PartnerProfilePage({ params }: { params: Promise<{
           <p className="mt-1 text-gray-600">{partner.category}</p>
         </div>
       </div>
-      <p className="mt-4 max-w-2xl">{partner.description}</p>
+      {partner.description && <p className="mt-4 max-w-2xl">{partner.description}</p>}
       <dl className="mt-4 space-y-1 text-sm">
         <div><dt className="inline font-semibold">Adresa: </dt><dd className="inline">{partner.address}, {partner.city}</dd></div>
         <div><dt className="inline font-semibold">Telefon: </dt><dd className="inline">{partner.phone}</dd></div>
-        <div><dt className="inline font-semibold">Radno vrijeme: </dt><dd className="inline">{partner.hours}</dd></div>
+        {partner.hours && (
+          <div><dt className="inline font-semibold">Radno vrijeme: </dt><dd className="inline">{partner.hours}</dd></div>
+        )}
       </dl>
       <h2 className="mb-4 mt-8 text-xl font-semibold">Aktivne ponude</h2>
       {listings.length === 0 && <p className="text-gray-600">Još nema aktivnih ponuda.</p>}

@@ -1,9 +1,12 @@
+import { todayInZagreb } from "../lib/dates";
+
 export type OfferStatus = "nacrt" | "aktivna" | "istekla";
 export type DiscountType = "postotak" | "iznos";
 export type UsageLimit = "jednom_po_studentu" | "neograniceno";
 
+// Današnji datum (GGGG-MM-DD) po zagrebačkom vremenu, kao private.today() u bazi.
 export function today(): string {
-  return new Date().toISOString().slice(0, 10);
+  return todayInZagreb();
 }
 
 export class Offer {

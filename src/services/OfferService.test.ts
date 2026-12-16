@@ -7,9 +7,12 @@ import type { PartnerRepository } from "@/repositories/PartnerRepository";
 import { OfferService } from "./OfferService";
 
 // bez pravog uploada u storage; svaka učitana slika dobiva novo ime
-const storage = vi.hoisted(() => ({ uploads: 0, deleted: [] as string[] }));
+const storage = vi.hoisted(() => ({ uploads: 0, deleted: [] as string[], failUpload: false }));
 vi.mock("../lib/storage", () => ({
-  uploadImage: async (_bucket: string, partnerId: string) => `https://slike/${partnerId}/foto${++storage.uploads}.jpg`,
+  uploadImage: async (_bucket: string, partnerId: string) => {
+    if (storage.failUpload) throw new Error("Storage ne radi");
+    return `https://slike/${partnerId}/foto${++storage.uploads}.jpg`;
+  },
   deleteImage: async (_bucket: string, url: string) => {
     storage.deleted.push(url);
   },
@@ -21,6 +24,10 @@ function partner(id: string, ownerId: string, approval: Partner["approvalStatus"
 
 class FakeOfferRepository implements OfferRepository {
   rows: Offer[] = [];
+  // ponude s iskorištenim kuponima
+  redeemed = new Set<string>();
+  // oponaša pad baze pri upisu
+  failWrites = false;
   private nextId = 1;
 
   async findAll() {
@@ -32,16 +39,18 @@ class FakeOfferRepository implements OfferRepository {
   async findByPartner(partnerId: string) {
     return this.rows.filter((o) => o.partnerId === partnerId);
   }
-  async create(partnerId: string, data: OfferInput) {
+  async create(partnerId: string, data: OfferInput, photoUrl: string | null) {
+    if (this.failWrites) throw new Error("baza ne radi");
     const id = `o${this.nextId++}`;
-    this.rows.push(toOffer(id, partnerId, data, "nacrt", null));
+    this.rows.push(toOffer(id, partnerId, data, "nacrt", photoUrl));
     return id;
   }
-  async update(id: string, data: OfferInput) {
-    this.rows = this.rows.map((o) => (o.id === id ? toOffer(id, o.partnerId, data, o.status, o.photoUrl) : o));
+  async update(id: string, data: OfferInput, photoUrl?: string) {
+    if (this.failWrites) throw new Error("baza ne radi");
+    this.rows = this.rows.map((o) => (o.id === id ? toOffer(id, o.partnerId, data, o.status, photoUrl ?? o.photoUrl) : o));
   }
-  async setPhoto(id: string, photoUrl: string) {
-    this.rows = this.rows.map((o) => (o.id === id ? toOffer(id, o.partnerId, o, o.status, photoUrl) : o));
+  async hasRedeemedCoupons(id: string) {
+    return this.redeemed.has(id);
   }
   async delete(id: string) {
     this.rows = this.rows.filter((o) => o.id !== id);
@@ -99,6 +108,7 @@ describe("OfferService", () => {
   beforeEach(() => {
     repo = new FakeOfferRepository();
     storage.deleted = [];
+    storage.failUpload = false;
     service = new OfferService(repo, partners, categories);
   });
 
@@ -162,7 +172,7 @@ describe("OfferService", () => {
   it("partner ne može urediti ni obrisati tuđu ponudu", async () => {
     await service.createOffer("ana", valid, null);
     expect(await service.updateOffer("ivo", "o1", { ...valid, title: "Tuđe" }, null)).toHaveProperty("form");
-    expect(await service.deleteOffer("ivo", "o1")).toBe(false);
+    expect(await service.deleteOffer("ivo", "o1")).toBe("nepostojeca");
     expect(repo.rows[0].title).toBe("Kava + kroasan");
   });
 
@@ -190,13 +200,53 @@ describe("OfferService", () => {
   it("brisanje ponude briše i njezinu fotografiju", async () => {
     await service.createOffer("ana", valid, image("image/jpeg"));
     const photo = repo.rows[0].photoUrl;
-    expect(await service.deleteOffer("ana", "o1")).toBe(true);
+    expect(await service.deleteOffer("ana", "o1")).toBe("obrisana");
     expect(storage.deleted).toEqual([photo]);
   });
 
   it("obrisana ponuda više ne postoji", async () => {
     await service.createOffer("ana", valid, null);
-    expect(await service.deleteOffer("ana", "o1")).toBe(true);
+    expect(await service.deleteOffer("ana", "o1")).toBe("obrisana");
     expect(await service.getPartnerOffers("p1")).toHaveLength(0);
+  });
+
+  it("ponuda s iskorištenim kuponima ne može se obrisati", async () => {
+    await service.createOffer("ana", valid, image("image/jpeg"));
+    repo.redeemed.add("o1");
+    expect(await service.deleteOffer("ana", "o1")).toBe("ima-iskoristene-kupone");
+    expect(repo.rows).toHaveLength(1);
+    expect(storage.deleted).toEqual([]);
+  });
+
+  it("kad učitavanje fotografije ne uspije, ponuda se ne sprema, pa ponovni pokušaj ne stvara duplikat", async () => {
+    storage.failUpload = true;
+    await expect(service.createOffer("ana", valid, image())).rejects.toThrow("Storage ne radi");
+    expect(repo.rows).toHaveLength(0);
+
+    storage.failUpload = false;
+    expect(await service.createOffer("ana", valid, image())).toEqual({});
+    expect(repo.rows).toHaveLength(1);
+  });
+
+  it("kad upis ponude ne uspije, učitana fotografija se briše iz Storagea", async () => {
+    repo.failWrites = true;
+    await expect(service.createOffer("ana", valid, image())).rejects.toThrow("baza ne radi");
+    expect(storage.deleted).toHaveLength(1);
+  });
+
+  it("kad spremanje izmjena ne uspije, briše se nova fotografija, a stara ostaje", async () => {
+    await service.createOffer("ana", valid, image("image/jpeg"));
+    const first = repo.rows[0].photoUrl;
+    repo.failWrites = true;
+    await expect(service.updateOffer("ana", "o1", valid, image("image/png"))).rejects.toThrow("baza ne radi");
+    expect(storage.deleted).toHaveLength(1);
+    expect(storage.deleted[0]).not.toBe(first);
+    expect(repo.rows[0].photoUrl).toBe(first);
+  });
+
+  it("odbija iznos popusta koji ne stane u bazu", async () => {
+    const errors = await service.createOffer("ana", { ...valid, discountType: "iznos", discountValue: 1000000 }, null);
+    expect(errors).toHaveProperty("discountValue");
+    expect(await service.createOffer("ana", { ...valid, discountType: "iznos", discountValue: 999999.99 }, null)).toEqual({});
   });
 });
