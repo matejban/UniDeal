@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
+import { formatDate } from "@/lib/dates";
 import { offerService } from "@/services";
 import { issueCoupon } from "./actions";
 
@@ -43,8 +44,10 @@ export default async function OfferPage({
       <p className="mt-1 text-2xl font-semibold text-blue-700">{offer.discountLabel}</p>
       <p className="mt-4">{offer.description}</p>
       <dl className="mt-4 space-y-1 text-sm">
-        <div><dt className="inline font-semibold">Uvjeti: </dt><dd className="inline">{offer.conditions}</dd></div>
-        <div><dt className="inline font-semibold">Vrijedi do: </dt><dd className="inline">{offer.validUntil}</dd></div>
+        {offer.conditions && (
+          <div><dt className="inline font-semibold">Uvjeti: </dt><dd className="inline">{offer.conditions}</dd></div>
+        )}
+        <div><dt className="inline font-semibold">Vrijedi do: </dt><dd className="inline">{formatDate(offer.validUntil)}</dd></div>
         <div>
           <dt className="inline font-semibold">Partner: </dt>
           <dd className="inline">

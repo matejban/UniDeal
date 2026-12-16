@@ -6,7 +6,7 @@ import type { DiscountType, UsageLimit } from "@/domain/Offer";
 import { requireRole } from "@/lib/auth";
 import type { OfferInput } from "@/repositories/OfferRepository";
 import { offerService } from "@/services";
-import type { OfferErrors } from "@/services/OfferService";
+import type { DeleteOfferResult, OfferErrors } from "@/services/OfferService";
 
 // vraćamo upisane vrijednosti da se ne izgube kad je greška
 export type OfferFormValues = Omit<OfferInput, "discountValue"> & { discountValue: string };
@@ -99,15 +99,18 @@ export async function updateOffer(offerId: string, _prev: OfferFormState, formDa
 export async function deleteOffer(offerId: string) {
   const user = await requireRole("partner");
 
-  let deleted = false;
+  let result: DeleteOfferResult | "greska" = "greska";
   try {
-    deleted = await offerService.deleteOffer(user.id, offerId);
+    result = await offerService.deleteOffer(user.id, offerId);
   } catch (e) {
     console.error("Brisanje ponude nije uspjelo:", e);
   }
 
   // redirect mora biti izvan try/catch
-  if (!deleted) {
+  if (result === "ima-iskoristene-kupone") {
+    redirect(`/partner/ponude/${offerId}/uredi?greska=kuponi`);
+  }
+  if (result !== "obrisana") {
     redirect(`/partner/ponude/${offerId}/uredi?greska=brisanje`);
   }
   revalidateOffer(offerId);

@@ -21,6 +21,13 @@ export type PartnerRegistration = Omit<NewPartner, "ownerId" | "lat" | "lng">;
 export type RegistrationErrors = Partial<Record<keyof PartnerRegistration | "form", string>>;
 export type ProfileErrors = Partial<Record<keyof PartnerProfile | "form", string>>;
 
+// Najveće duljine polja, iste kao maxLength u obrascima. Provjerava ih i poslužitelj, jer se obrazac može zaobići.
+const MAX_LENGTH = { name: 200, address: 200, city: 100, phone: 30, hours: 200, description: 1000 };
+
+function tooLong(label: string, max: number): string {
+  return `${label} može imati najviše ${max} znakova.`;
+}
+
 export type MapPartner = LatLng & { id: string; name: string; category: string; address: string; city: string };
 export type MapCity = LatLng & { name: string };
 
@@ -61,6 +68,11 @@ export class PartnerService {
     return this.partners.findPending();
   }
 
+  // Odbijeni profili: administrator odluku može naknadno promijeniti (F-025).
+  async getRejected(): Promise<PendingPartner[]> {
+    return this.partners.findRejected();
+  }
+
   async approve(partnerId: string): Promise<void> {
     await this.decide(partnerId, "odobren");
   }
@@ -71,14 +83,13 @@ export class PartnerService {
 
   // Spremi odluku i partneru pošalji e-mail o njoj (F-025, #14).
   private async decide(partnerId: string, decision: ApprovalDecision): Promise<void> {
-    // Ime i e-mail vlasnika uzimamo s popisa na čekanju prije nego se status promijeni.
-    const pending = await this.partners.findPending();
-    let partner: PendingPartner | undefined;
-    for (const p of pending) {
-      if (p.id === partnerId) {
-        partner = p;
-      }
+    // Ime i e-mail vlasnika uzimamo s popisa prije nego se status promijeni. Odobriti se može i ranije
+    // odbijeni partner, pa se za odobrenje gleda i popis odbijenih.
+    const candidates = await this.partners.findPending();
+    if (decision === "odobren") {
+      candidates.push(...(await this.partners.findRejected()));
     }
+    const partner = candidates.find((p) => p.id === partnerId);
 
     await this.partners.setApproval(partnerId, decision);
 
@@ -142,6 +153,8 @@ export class PartnerService {
 
     if (data.name === "") {
       errors.name = "Upiši naziv poslovnog subjekta.";
+    } else if (data.name.length > MAX_LENGTH.name) {
+      errors.name = tooLong("Naziv", MAX_LENGTH.name);
     }
     if (data.oib === "") {
       errors.oib = "Upiši OIB.";
@@ -150,12 +163,18 @@ export class PartnerService {
     }
     if (data.address === "") {
       errors.address = "Upiši adresu.";
+    } else if (data.address.length > MAX_LENGTH.address) {
+      errors.address = tooLong("Adresa", MAX_LENGTH.address);
     }
     if (data.city === "") {
       errors.city = "Upiši grad.";
+    } else if (data.city.length > MAX_LENGTH.city) {
+      errors.city = tooLong("Grad", MAX_LENGTH.city);
     }
     if (data.phone === "") {
       errors.phone = "Upiši kontakt telefon.";
+    } else if (data.phone.length > MAX_LENGTH.phone) {
+      errors.phone = tooLong("Telefon", MAX_LENGTH.phone);
     }
 
     // Kategorija mora postojati u bazi.
@@ -209,19 +228,30 @@ export class PartnerService {
 
     if (data.name === "") {
       errors.name = "Upiši naziv poslovnog subjekta.";
+    } else if (data.name.length > MAX_LENGTH.name) {
+      errors.name = tooLong("Naziv", MAX_LENGTH.name);
     }
     if (data.address === "") {
       errors.address = "Upiši adresu.";
+    } else if (data.address.length > MAX_LENGTH.address) {
+      errors.address = tooLong("Adresa", MAX_LENGTH.address);
     }
     if (data.city === "") {
       errors.city = "Upiši grad.";
+    } else if (data.city.length > MAX_LENGTH.city) {
+      errors.city = tooLong("Grad", MAX_LENGTH.city);
     }
     if (data.phone === "") {
       errors.phone = "Upiši kontakt telefon.";
+    } else if (data.phone.length > MAX_LENGTH.phone) {
+      errors.phone = tooLong("Telefon", MAX_LENGTH.phone);
     }
-    // Radno vrijeme i opis nisu obavezni, ali opis ne smije biti predug.
-    if (data.description.length > 1000) {
-      errors.description = "Opis može imati najviše 1000 znakova.";
+    // Radno vrijeme i opis nisu obavezni, ali ne smiju biti predugi.
+    if (data.hours.length > MAX_LENGTH.hours) {
+      errors.hours = tooLong("Radno vrijeme", MAX_LENGTH.hours);
+    }
+    if (data.description.length > MAX_LENGTH.description) {
+      errors.description = tooLong("Opis", MAX_LENGTH.description);
     }
 
     if (Object.keys(errors).length > 0) {

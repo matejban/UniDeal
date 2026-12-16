@@ -1,4 +1,5 @@
 import type { PlatformStatistics, StatisticsRepository } from "@/repositories/StatisticsRepository";
+import { todayInZagreb } from "../lib/dates";
 import { formatReportAsCsv } from "./export/CsvReportFormatter";
 import { formatReportAsPdf, loadPdfFonts, type PdfFonts } from "./export/PdfReportFormatter";
 import { buildStatisticsContent } from "./export/StatisticsReportContent";
@@ -35,10 +36,6 @@ function addDays(date: string, days: number): string {
   const result = new Date(`${date}T00:00:00Z`);
   result.setUTCDate(result.getUTCDate() + days);
   return result.toISOString().slice(0, 10);
-}
-
-function todayInZagreb(): string {
-  return new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Zagreb" });
 }
 
 // Statistika platforme za administratora (F-030). Vraća obične objekte, jer iste podatke koristi i izvoz (#44).

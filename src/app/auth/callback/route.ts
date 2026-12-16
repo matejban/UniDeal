@@ -28,9 +28,23 @@ export async function GET(request: NextRequest) {
 
   // Microsoftom se prijavljuju samo studenti hrvatskih visokih učilišta.
   const { user } = data;
-  if (user.app_metadata.provider === "azure" && !(await isAllowedStudentEmail(user.email ?? ""))) {
-    await supabase.auth.signOut();
+  // app_metadata.provider je način kojim je račun stvoren, a ne način ove prijave.
+  const createdWithMicrosoft = user.app_metadata.provider === "azure";
+  if (createdWithMicrosoft && !(await isAllowedStudentEmail(user.email ?? ""))) {
+    // Račun koji je ova prijava stvorila (student na čekanju) briše se, da adresa ne ostane zauzeta za kasniju
+    // registraciju partnera. Funkcija briše samo nepotvrđenog studenta, koji nema kupone ni recenzije.
+    const { error: discardError } = await supabase.rpc("discard_unverified_student");
+    if (discardError) console.error("Prijava: brisanje nepotvrđenog računa nije uspjelo:", discardError.message);
+    await supabase.auth.signOut({ scope: "local" });
     return NextResponse.redirect(new URL("/prijava?greska=domena", origin));
+  }
+
+  // Korisnik koji je istu studentsku adresu prije koristio za Google ili e-mail dobio je ulogu partner;
+  // kad mu se pridruži Microsoft identitet, postaje student, ako adresa pripada visokom učilištu i još nije
+  // registrirao partnera (provjerava funkcija u bazi, pa je ponovni poziv bez učinka).
+  if (!createdWithMicrosoft && hasIdentity(user.app_metadata.providers, "azure")) {
+    const { error: claimError } = await supabase.rpc("claim_student_role");
+    if (claimError) console.error("Prijava: preuzimanje uloge studenta nije uspjelo:", claimError.message);
   }
 
   // Račun koji je administrator deaktivirao ne može se prijaviti (F-026).
@@ -40,4 +54,8 @@ export async function GET(request: NextRequest) {
   }
 
   return NextResponse.redirect(new URL(welcomePath(next), origin));
+}
+
+function hasIdentity(providers: unknown, provider: string): boolean {
+  return Array.isArray(providers) && providers.includes(provider);
 }

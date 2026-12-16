@@ -1,11 +1,12 @@
 import Link from "next/link";
 import type { ApprovalStatus } from "@/domain/Partner";
 import { requireRole } from "@/lib/auth";
+import { formatDate } from "@/lib/dates";
 import { offerService, partnerService } from "@/services";
 import { deleteOffer } from "./ponude/actions";
 import DeleteOfferButton from "./ponude/DeleteOfferButton";
 
-// Status odobrenja profila (F-025). Dok se ne uvedu e-mail obavijesti, partner odluku vidi samo ovdje.
+// Status odobrenja profila (F-025). Partner o odluci dobiva i e-mail (NotificationService).
 const approval: Record<ApprovalStatus, { text: string; className: string }> = {
   na_cekanju: {
     text: "Profil čeka odobrenje administratora. Do odobrenja profil i ponude nisu javno vidljivi.",
@@ -119,7 +120,7 @@ export default async function PartnerDashboardPage({
               <tr key={o.id} className="border-b border-gray-100">
                 <td className="p-3">{o.title}</td>
                 <td className="p-3">{o.status}</td>
-                <td className="p-3">{o.validUntil}</td>
+                <td className="p-3">{formatDate(o.validUntil)}</td>
                 <td className="p-3">
                   <div className="flex items-center justify-end gap-3">
                     <Link

@@ -69,8 +69,6 @@ export default async function PartnerProfileEditPage() {
         )}
         {mapsApiKey ? (
           <LocationPicker
-            // Nova lokacija iz baze (npr. nakon promjene adrese) ponovno stvara kartu, inače bi ostala stara oznaka.
-            key={location ? `${location.lat},${location.lng}` : "bez-lokacije"}
             apiKey={mapsApiKey}
             location={location}
             initialCenter={initialCenter}

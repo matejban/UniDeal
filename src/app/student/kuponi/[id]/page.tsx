@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import QRCode from "qrcode";
 import { requireRole } from "@/lib/auth";
+import { formatDate } from "@/lib/dates";
 import { couponService, offerService } from "@/services";
 
 // kupon koji student pokazuje partneru na mobitelu (F-020)
@@ -45,7 +46,7 @@ export default async function CouponPage({ params }: { params: Promise<{ id: str
       <p className={valid ? "mt-2 font-semibold text-green-700" : "mt-2 font-semibold text-red-700"}>
         {statusText}
       </p>
-      {coupon.validUntil && <p className="text-sm text-gray-500">Vrijedi do {coupon.validUntil}</p>}
+      {coupon.validUntil && <p className="text-sm text-gray-500">Vrijedi do {formatDate(coupon.validUntil)}</p>}
 
       <p className="mt-4 rounded bg-amber-50 p-3 text-sm text-amber-900">
         Uz kupon partneru pokaži važeću studentsku iskaznicu (X-icu). Bez nje partner smije odbiti popust.

@@ -170,16 +170,24 @@ export class SupabasePartnerRepository implements PartnerRepository {
     }
   }
 
+  async findPending() {
+    return this.findByApproval("na_cekanju", true);
+  }
+
+  async findRejected() {
+    return this.findByApproval("odbijen", false);
+  }
+
   // Čita tablicu partners, a ne pogled public_partners, koji ne vraća neodobrene partnere.
   // RLS neodobrene partnere vraća samo administratoru (i vlasniku njegov vlastiti profil).
-  async findPending() {
+  private async findByApproval(status: ApprovalStatus, oldestFirst: boolean) {
     const supabase = await createClient();
     const { data, error } = await supabase
       .from("partners")
       .select(PENDING_COLUMNS)
-      .eq("approval_status", "na_cekanju")
-      .order("created_at");
-    if (error) throw new Error(`Učitavanje partnera na čekanju nije uspjelo: ${error.message}`);
+      .eq("approval_status", status)
+      .order("created_at", { ascending: oldestFirst });
+    if (error) throw new Error(`Učitavanje partnera za odobravanje nije uspjelo: ${error.message}`);
     return (data as unknown as PendingRow[]).map(
       (r) =>
         new PendingPartner(
